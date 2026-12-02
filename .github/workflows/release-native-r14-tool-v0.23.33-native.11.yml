@@ -1,0 +1,79 @@
+name: release-native-r14-tool
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'published/ppt/v0.23.33-native.11/ppt-0.23.33-native.11-standalone-skill.zip'
+      - 'published/ppt/v0.23.33-native.11/publication.json'
+      - 'published/ppt/v0.23.33-native.11/publish_frozen.py'
+      - '.github/workflows/release-native-r14-tool-v0.23.33-native.11.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-native-r14-tool
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PREFIX: 'published/ppt/v0.23.33-native.11'
+      TAG: 'v0.23.33-native.11'
+      ARCHIVE: 'ppt-0.23.33-native.11-standalone-skill.zip'
+      CURRENT: 'published/ppt/current.json'
+      EXPECTED_SHA256: '670d82d1a6fc1a159a0a5737adcad76ea35dc836bb67749233971d7805abf6ba'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify ZIP and materialize exact source
+        run: python -B "$PREFIX/publish_frozen.py" "$PREFIX" > "$PREFIX/package-verification.json"
+      - name: Validate the standalone mount and configuration
+        run: |
+          python -B "$PREFIX/source/scripts/validate_composite_skill_mount.py" --root "$PREFIX/source" --mode archive > "$PREFIX/mount-validation.json"
+          python -B "$PREFIX/source/scripts/validate_config.py" "$PREFIX/source/config/personal-extension-resolved.json"
+      - name: Commit the verified source
+        id: source
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --force -- "$PREFIX/source" "$PREFIX/SHA256SUMS.txt" "$PREFIX/package-verification.json" "$PREFIX/mount-validation.json"
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish the verified $TAG source"
+            git push origin HEAD:main
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Upload, verify and publish the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        shell: bash
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists for $TAG"
+            exit 1
+          fi
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
+            echo "Tag already exists for $TAG"
+            exit 1
+          fi
+          gh release create "$TAG" --draft --target "$SOURCE_SHA" --title 'Clayz Presentation 0.23.33-native.11' --notes-file "$PREFIX/release-notes.md" "$PREFIX/$ARCHIVE" "$PREFIX/SHA256SUMS.txt" "$PREFIX/publication.json" "$PREFIX/package-verification.json" "$PREFIX/mount-validation.json"
+          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -er --arg tag "$TAG" '.[] | select(.tag_name == $tag and .draft) | .id')
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" | jq -e --arg archive "$ARCHIVE" --arg digest "sha256:$EXPECTED_SHA256" '.[] | select(.name == $archive and .state == "uploaded" and .digest == $digest)' >/dev/null
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" --field draft=false --raw-field make_latest=true --jq .html_url
+      - name: Advance the current package pointer
+        shell: bash
+        run: |
+          cp "$PREFIX/current.json" "$CURRENT"
+          git add -- "$CURRENT"
+          if ! git diff --cached --quiet; then
+            git commit -m "Set $TAG as the current PPT package"
+            git push origin HEAD:main
+          fi
+
