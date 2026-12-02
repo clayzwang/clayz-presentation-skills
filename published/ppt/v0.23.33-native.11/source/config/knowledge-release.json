@@ -1,0 +1,15 @@
+{
+  "release_version": "0.23.33",
+  "knowledge_version": "1.3.6+professional-view.training.r02.issue76.r14.p2.native.03",
+  "knowledge_repository": "clayzwang/work-output",
+  "knowledge_directory": "knowledge/ppt/v1.3.6-professional-view.training.r02.issue76.r14.p2.native.03",
+  "knowledge_archive": "art-design-foundations-1.3.6+professional-view.training.r02.issue76.r14.p2.native.03.zip",
+  "knowledge_sha256": "f69aea05120cd09b98af012d4a48e6673affd32c51b3bd08dcfcda08e7fde0da",
+  "knowledge_bytes": 1006862,
+  "knowledge_manifest_sha256": "e201782171a84dc160c431173622ec0f20b48e1726044265c051d472f9f6a5fc",
+  "nodes": 91,
+  "source_revision": "native.03",
+  "composition_understandings": 567,
+  "knowledge_release_tag": "knowledge-ppt-v1.3.6-professional-view.training.r02.issue76.r14.p2.native.03",
+  "reference_images_included": false
+}
