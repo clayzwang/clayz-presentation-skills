@@ -1,0 +1,14 @@
+{
+  "composition_understandings": 567,
+  "knowledge_archive": "parametric-expressions-knowledge.zip",
+  "knowledge_bytes": 1017873,
+  "knowledge_directory": null,
+  "knowledge_manifest_sha256": "20292ca1ff7bf94eaad676ec22cea76756233a520b7bf54bdb144669185d7819",
+  "knowledge_release_tag": "knowledge-ppt-v1.3.6-professional-view.training.r02.issue76.r14.p2.native.03.rd78.r01.redo.rd78.r02.redo.rd78.r03.redo.rd78.r04.redo.transfer01.parametric1",
+  "knowledge_sha256": "c4ce3a497d167b417bd26b5d030d98fe4581144c936906118c5b5a11b51f3b6c",
+  "knowledge_version": "1.3.6+professional-view.training.r02.issue76.r14.p2.native.03.rd78.r01.redo.rd78.r02.redo.rd78.r03.redo.rd78.r04.redo.transfer01.parametric1",
+  "nodes": 91,
+  "reference_images_included": false,
+  "release_version": "0.23.33",
+  "source_revision": "transfer01.parametric1"
+}
