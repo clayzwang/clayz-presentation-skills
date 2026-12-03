@@ -1,0 +1,115 @@
+name: publish-parametric-tool
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'published/ppt/v0.23.33-native.11.rd78.r04.redo.transfer01.parametric1/publication.json'
+      - '.github/workflows/publish-parametric-tool.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-parametric-tool
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PREFIX: 'published/ppt/v0.23.33-native.11.rd78.r04.redo.transfer01.parametric1'
+      TAG: 'v0.23.33-native.11.rd78.r04.redo.transfer01.parametric1'
+      ARCHIVE: 'ppt-0.23.33-native.11.rd78.r04.redo.transfer01.parametric1-standalone-skill.zip'
+      EXPECTED_SHA: '3b7d5963515937952d2ca5fcaa06c609b18fc5e307b941cc7528c2a79b559443'
+      CURRENT: 'published/ppt/current.json'
+      KIND: 'tool'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the archive and materialize its source
+        run: |
+          python -B "$PREFIX/publish_frozen.py" "$PREFIX" > "$PREFIX/package-verification.json"
+          if [ "$KIND" = tool ]; then
+            python -B "$PREFIX/source/scripts/validate_composite_skill_mount.py" --root "$PREFIX/source" --mode archive > "$PREFIX/mount-validation.json"
+            python -B "$PREFIX/source/scripts/validate_config.py" "$PREFIX/source/config/personal-extension-resolved.json"
+          fi
+      - name: Run the native expression tests
+        if: env.KIND == 'tool'
+        shell: bash
+        run: |
+          python -m pip install -r requirements.txt pytest
+          PYTHONPATH="$PREFIX/source:$PREFIX/source/scripts" python -B -m pytest -q -p no:cacheprovider \
+            "$PREFIX/source/tests/test_parametric_expressions.py" \
+            "$PREFIX/source/tests/test_relation_geometry.py" \
+            "$PREFIX/source/tests/test_weight_carryover.py" \
+            "$PREFIX/source/tests/test_iteration_pair_inheritance.py" | tee "$PREFIX/parametric-regression.log"
+      - name: Commit the verified source
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f -- "$PREFIX/source" "$PREFIX/SHA256SUMS.txt" "$PREFIX/package-verification.json"
+          if [ "$KIND" = tool ]; then
+            git add -f -- "$PREFIX/mount-validation.json" "$PREFIX/parametric-regression.log"
+          fi
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish the verified $TAG source"
+            git push origin HEAD:main
+          fi
+      - name: Upload and verify the Release
+        shell: bash
+        run: |
+          target=$(git rev-parse HEAD)
+          releases="repos/$GITHUB_REPOSITORY/releases"
+          release_id=$(gh api --paginate "$releases?per_page=100" | jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag) | .id')
+          if [ -z "$release_id" ]; then
+            test -z "$(git ls-remote --tags origin "refs/tags/$TAG")"
+            assets=("$PREFIX/$ARCHIVE" "$PREFIX/SHA256SUMS.txt" "$PREFIX/publication.json" "$PREFIX/package-verification.json")
+            if [ "$KIND" = tool ]; then
+              assets+=("$PREFIX/mount-validation.json" "$PREFIX/parametric-regression.log")
+            fi
+            gh release create "$TAG" --draft --target "$target" --title "Clayz Presentation Skills v0.23.33-native.11.rd78.r04.redo.transfer01.parametric1" --notes-file "$PREFIX/release-notes.md" "${assets[@]}"
+            for attempt in 1 2 3 4 5; do
+              release_id=$(gh api "$releases?per_page=30" | jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag) | .id')
+              if [ -n "$release_id" ]; then break; fi
+              sleep 3
+            done
+          fi
+          test -n "$release_id"
+          release_api="$releases/$release_id"
+          verified=false
+          for attempt in 1 2 3 4 5; do
+            if gh api "$release_api/assets" | jq -e --arg archive "$ARCHIVE" --arg digest "sha256:$EXPECTED_SHA" 'any(.[]; .name == $archive and .state == "uploaded" and .digest == $digest)' >/dev/null; then
+              verified=true
+              break
+            fi
+            sleep 3
+          done
+          test "$verified" = true
+          draft=$(gh api "$release_api" --jq '.draft')
+          if [ "$draft" = true ]; then
+            gh api "$release_api" | jq -e --arg tag "$TAG" --arg target "$target" '.tag_name == $tag and .target_commitish == $target' >/dev/null
+            gh api --method PATCH "$release_api" --field draft=false --raw-field make_latest=true --jq '.html_url'
+          fi
+          gh api "$release_api" | jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false' >/dev/null
+      - name: Update the current package pointer and published descriptions
+        shell: bash
+        run: |
+          cp "$PREFIX/current.json" "$CURRENT"
+          git add -- "$CURRENT"
+          if [ "$KIND" = tool ]; then
+            cp "$PREFIX/README.md" README.md
+            cp "$PREFIX/README.zh-CN.md" README.zh-CN.md
+            git add -- README.md README.zh-CN.md
+          fi
+          if ! git diff --cached --quiet; then
+            git commit -m "Set $TAG as the current presentation package"
+            git push origin HEAD:main
+          fi
+      - name: Update historical public Release descriptions
+        if: env.KIND == 'tool'
+        run: python -B "$PREFIX/update-public-release-descriptions.py" "$PREFIX/public-description-edits.json"
