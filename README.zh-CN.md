@@ -18,4 +18,4 @@
 2. 打开目录内的 `SKILL.md`，按常规流程制稿。
 3. 已有参数文件时，可按[原生表达制稿说明](https://github.com/clayzwang/clayz-presentation-skills/tree/v0.23.33-native.11.rd78.r04.redo.transfer01.parametric1/published/ppt/v0.23.33-native.11.rd78.r04.redo.transfer01.parametric1/source/references/native-parametric-expressions.zh-CN.md)测量布局并生成 PPTX。
 
-仓库根目录同时保留早期 Light 和离线版源码。完整版本历史见 [Releases](https://github.com/clayzwang/clayz-presentation-skills/releases)，许可见 [LICENSE](https://github.com/clayzwang/clayz-presentation-skills/blob/main/LICENSE)。
+仓库根目录的 Light 和离线版源码保留原发布标记。当前版本：**v0.21.0**。完整版本历史见 [Releases](https://github.com/clayzwang/clayz-presentation-skills/releases)，许可见 [LICENSE](https://github.com/clayzwang/clayz-presentation-skills/blob/main/LICENSE)。
